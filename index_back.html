@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Générateur SVG – Réseau abstrait</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex;
+    height: 100vh;
+    background: #f3f3f3;
+  }
+
+  /* Layout principal */
+  #controls {
+    width: 420px;
+    background: #ffffff;
+    display: flex;
+    box-shadow: 0 0 10px rgba(0,0,0,0.15);
+    z-index: 10;
+  }
+
+  #tab-buttons {
+    width: 50px;
+    background: #1f2933;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 5px 0;
+    gap: 6px;
+  }
+
+  .tab-btn {
+    width: 100%;
+    height: 50px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    outline: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    border-radius: 0 8px 8px 0;
+    opacity: 0.6;
+    transition: opacity 0.15s, transform 0.15s;
+  }
+  .tab-btn.active {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  .tab-btn.global {
+    background: linear-gradient(180deg,
+      #F6E05E, #E53E3E, #3182CE, #38A169, #805AD5);
+  }
+  .tab-btn.jaune { background: #F6E05E; color: #111; }
+  .tab-btn.rouge { background: #E53E3E; }
+  .tab-btn.bleu  { background: #3182CE; }
+  .tab-btn.vert  { background: #38A169; }
+  .tab-btn.violet{ background: #805AD5; }
+
+  #tab-panels {
+    flex: 1;
+    padding: 16px 18px;
+    overflow-y: auto;
+  }
+
+  .tab-panel {
+    display: none;
+  }
+  .tab-panel.active {
+    display: block;
+  }
+
+  h2 {
+    margin: 0 0 10px;
+    font-size: 18px;
+  }
+  h3 {
+    margin: 16px 0 6px;
+    font-size: 14px;
+    color: #444;
+  }
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 10px;
+    display: block;
+  }
+  .field-row {
+    display: flex;
+    gap: 8px;
+  }
+  .field-row > div {
+    flex: 1;
+  }
+  input[type="number"], select {
+    width: 100%;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  input[type="range"] {
+    width: 100%;
+  }
+  input[type="color"] {
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  #actions {
+    margin-top: 15px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button.action {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: none;
+    cursor: pointer;
+    background: #111827;
+    color: white;
+  }
+  button.action.secondary {
+    background: #4b5563;
+  }
+
+  /* Zone preview */
+  #preview {
+    flex: 1;
+    padding: 14px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  #preview h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+  }
+  #svg-container {
+    flex: 1;
+    border-radius: 6px;
+    background: #e0e0e0;
+    padding: 10px;
+    overflow: auto;
+    border: 1px solid #ccc;
+  }
+  #svg-container svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    background: transparent;
+  }
+
+</style>
+</head>
+<body>
+
+<!-- =============================== -->
+<!--        PANNEAU DE CONTROLE      -->
+<!-- =============================== -->
+<div id="controls">
+  <div id="tab-buttons">
+    <button class="tab-btn global active" data-tab="global">Global</button>
+    <button class="tab-btn jaune"  data-tab="jaune">Jaune</button>
+    <button class="tab-btn rouge"  data-tab="rouge">Rouge</button>
+    <button class="tab-btn bleu"   data-tab="bleu">Bleu</button>
+    <button class="tab-btn vert"   data-tab="vert">Vert</button>
+    <button class="tab-btn violet" data-tab="violet">Violet</button>
+  </div>
+
+  <div id="tab-panels">
+
+    <!-- ========= ONGLET GLOBAL ========= -->
+    <div class="tab-panel active" id="panel-global">
+      <h2>Paramètres globaux</h2>
+
+      <label>Largeur SVG (px)</label>
+      <input id="g-width" type="number" min="100" max="10000" value="1920">
+
+      <label>Hauteur SVG (px)</label>
+      <input id="g-height" type="number" min="100" max="10000" value="1000">
+
+      <label>Stroke-linecap</label>
+      <select id="g-linecap">
+        <option value="round">round</option>
+        <option value="butt">butt</option>
+        <option value="square">square</option>
+      </select>
+
+      <label>Stroke-linejoin</label>
+      <select id="g-linejoin">
+        <option value="round">round</option>
+        <option value="miter">miter</option>
+        <option value="bevel">bevel</option>
+      </select>
+
+      <h3>Fond</h3>
+      <label>
+        <input type="checkbox" id="g-bg-transparent" checked>
+        Fond transparent (aucun rect de fond)
+      </label>
+      <label>Couleur de fond (si non transparent)</label>
+      <input type="color" id="g-bg-color" value="#ffffff">
+
+      <h3>Actions</h3>
+      <div id="actions">
+        <button class="action" id="btn-generate">Générer / Mettre à jour</button>
+        <button class="action secondary" id="btn-download-svg">Télécharger SVG</button>
+        <button class="action secondary" id="btn-download-png">Télécharger PNG</button>
+      </div>
+    </div>
+
+    <!-- ========= TEMPLATE GROUPE ========= -->
+    <!-- Jaune -->
+    <div class="tab-panel" id="panel-jaune">
+      <h2>Groupe Jaune</h2>
+      <h3>Style</h3>
+      <label>Couleur</label>
+      <input type="color" id="jaune-color" value="#F6E05E">
+      <label>Épaisseur (stroke-width)</label>
+      <input type="number" id="jaune-stroke" min="0.1" step="0.1" value="0.8">
+
+      <h3>Structure</h3>
+      <label>Nombre de polylines</label>
+      <input type="number" id="jaune-count" min="0" max="1000" value="200">
+
+      <label>Angle dominant (degrés)</label>
+      <input type="number" id="jaune-angle" min="-180" max="180" value="10">
+
+      <label>Déviation angulaire max (°)</label>
+      <input type="number" id="jaune-maxAngle" min="0" max="180" value="90">
+
+      <label>Jitter (px)</label>
+      <input type="number" id="jaune-jitter" min="0" max="200" value="12">
+
+      <div class="field-row">
+        <div>
+          <label>Points min / polyline</label>
+          <input type="number" id="jaune-minPoints" min="2" max="50" value="2">
+        </div>
+        <div>
+          <label>Points max / polyline</label>
+          <input type="number" id="jaune-maxPoints" min="2" max="50" value="8">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Longueur min segment (px)</label>
+          <input type="number" id="jaune-segMin" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label>Longueur max segment (px)</label>
+          <input type="number" id="jaune-segMax" min="1" max="2000" value="300">
+        </div>
+      </div>
+
+      <label>Ratio de croisements (%)</label>
+      <input type="number" id="jaune-cross" min="0" max="100" value="10">
+
+      <h3>Zone de départ (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="jaune-startX" min="0" max="100" value="15">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="jaune-startY" min="0" max="100" value="25">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="jaune-startR" min="0" max="2000" value="200">
+
+      <h3>Zone d'arrivée (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="jaune-endX" min="0" max="100" value="40">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="jaune-endY" min="0" max="100" value="35">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="jaune-endR" min="0" max="2000" value="200">
+    </div>
+
+    <!-- Rouge -->
+    <div class="tab-panel" id="panel-rouge">
+      <h2>Groupe Rouge</h2>
+      <h3>Style</h3>
+      <label>Couleur</label>
+      <input type="color" id="rouge-color" value="#E53E3E">
+      <label>Épaisseur (stroke-width)</label>
+      <input type="number" id="rouge-stroke" min="0.1" step="0.1" value="0.8">
+
+      <h3>Structure</h3>
+      <label>Nombre de polylines</label>
+      <input type="number" id="rouge-count" min="0" max="1000" value="200">
+
+      <label>Angle dominant (degrés)</label>
+      <input type="number" id="rouge-angle" min="-180" max="180" value="-20">
+
+      <label>Déviation angulaire max (°)</label>
+      <input type="number" id="rouge-maxAngle" min="0" max="180" value="90">
+
+      <label>Jitter (px)</label>
+      <input type="number" id="rouge-jitter" min="0" max="200" value="12">
+
+      <div class="field-row">
+        <div>
+          <label>Points min / polyline</label>
+          <input type="number" id="rouge-minPoints" min="2" max="50" value="2">
+        </div>
+        <div>
+          <label>Points max / polyline</label>
+          <input type="number" id="rouge-maxPoints" min="2" max="50" value="8">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Longueur min segment (px)</label>
+          <input type="number" id="rouge-segMin" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label>Longueur max segment (px)</label>
+          <input type="number" id="rouge-segMax" min="1" max="2000" value="300">
+        </div>
+      </div>
+
+      <label>Ratio de croisements (%)</label>
+      <input type="number" id="rouge-cross" min="0" max="100" value="10">
+
+      <h3>Zone de départ (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="rouge-startX" min="0" max="100" value="50">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="rouge-startY" min="0" max="100" value="20">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="rouge-startR" min="0" max="2000" value="200">
+
+      <h3>Zone d'arrivée (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="rouge-endX" min="0" max="100" value="55">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="rouge-endY" min="0" max="100" value="45">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="rouge-endR" min="0" max="2000" value="200">
+    </div>
+
+    <!-- Bleu -->
+    <div class="tab-panel" id="panel-bleu">
+      <h2>Groupe Bleu</h2>
+      <h3>Style</h3>
+      <label>Couleur</label>
+      <input type="color" id="bleu-color" value="#3182CE">
+      <label>Épaisseur (stroke-width)</label>
+      <input type="number" id="bleu-stroke" min="0.1" step="0.1" value="0.8">
+
+      <h3>Structure</h3>
+      <label>Nombre de polylines</label>
+      <input type="number" id="bleu-count" min="0" max="1000" value="200">
+
+      <label>Angle dominant (degrés)</label>
+      <input type="number" id="bleu-angle" min="-180" max="180" value="60">
+
+      <label>Déviation angulaire max (°)</label>
+      <input type="number" id="bleu-maxAngle" min="0" max="180" value="90">
+
+      <label>Jitter (px)</label>
+      <input type="number" id="bleu-jitter" min="0" max="200" value="12">
+
+      <div class="field-row">
+        <div>
+          <label>Points min / polyline</label>
+          <input type="number" id="bleu-minPoints" min="2" max="50" value="2">
+        </div>
+        <div>
+          <label>Points max / polyline</label>
+          <input type="number" id="bleu-maxPoints" min="2" max="50" value="8">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Longueur min segment (px)</label>
+          <input type="number" id="bleu-segMin" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label>Longueur max segment (px)</label>
+          <input type="number" id="bleu-segMax" min="1" max="2000" value="300">
+        </div>
+      </div>
+
+      <label>Ratio de croisements (%)</label>
+      <input type="number" id="bleu-cross" min="0" max="100" value="10">
+
+      <h3>Zone de départ (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="bleu-startX" min="0" max="100" value="80">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="bleu-startY" min="0" max="100" value="20">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="bleu-startR" min="0" max="2000" value="200">
+
+      <h3>Zone d'arrivée (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="bleu-endX" min="0" max="100" value="75">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="bleu-endY" min="0" max="100" value="45">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="bleu-endR" min="0" max="2000" value="200">
+    </div>
+
+    <!-- Vert -->
+    <div class="tab-panel" id="panel-vert">
+      <h2>Groupe Vert</h2>
+      <h3>Style</h3>
+      <label>Couleur</label>
+      <input type="color" id="vert-color" value="#38A169">
+      <label>Épaisseur (stroke-width)</label>
+      <input type="number" id="vert-stroke" min="0.1" step="0.1" value="0.8">
+
+      <h3>Structure</h3>
+      <label>Nombre de polylines</label>
+      <input type="number" id="vert-count" min="0" max="1000" value="200">
+
+      <label>Angle dominant (degrés)</label>
+      <input type="number" id="vert-angle" min="-180" max="180" value="-45">
+
+      <label>Déviation angulaire max (°)</label>
+      <input type="number" id="vert-maxAngle" min="0" max="180" value="90">
+
+      <label>Jitter (px)</label>
+      <input type="number" id="vert-jitter" min="0" max="200" value="12">
+
+      <div class="field-row">
+        <div>
+          <label>Points min / polyline</label>
+          <input type="number" id="vert-minPoints" min="2" max="50" value="2">
+        </div>
+        <div>
+          <label>Points max / polyline</label>
+          <input type="number" id="vert-maxPoints" min="2" max="50" value="8">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Longueur min segment (px)</label>
+          <input type="number" id="vert-segMin" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label>Longueur max segment (px)</label>
+          <input type="number" id="vert-segMax" min="1" max="2000" value="300">
+        </div>
+      </div>
+
+      <label>Ratio de croisements (%)</label>
+      <input type="number" id="vert-cross" min="0" max="100" value="10">
+
+      <h3>Zone de départ (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="vert-startX" min="0" max="100" value="25">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="vert-startY" min="0" max="100" value="70">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="vert-startR" min="0" max="2000" value="200">
+
+      <h3>Zone d'arrivée (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="vert-endX" min="0" max="100" value="50">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="vert-endY" min="0" max="100" value="80">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="vert-endR" min="0" max="2000" value="200">
+    </div>
+
+    <!-- Violet -->
+    <div class="tab-panel" id="panel-violet">
+      <h2>Groupe Violet</h2>
+      <h3>Style</h3>
+      <label>Couleur</label>
+      <input type="color" id="violet-color" value="#805AD5">
+      <label>Épaisseur (stroke-width)</label>
+      <input type="number" id="violet-stroke" min="0.1" step="0.1" value="0.8">
+
+      <h3>Structure</h3>
+      <label>Nombre de polylines</label>
+      <input type="number" id="violet-count" min="0" max="1000" value="200">
+
+      <label>Angle dominant (degrés)</label>
+      <input type="number" id="violet-angle" min="-180" max="180" value="100">
+
+      <label>Déviation angulaire max (°)</label>
+      <input type="number" id="violet-maxAngle" min="0" max="180" value="90">
+
+      <label>Jitter (px)</label>
+      <input type="number" id="violet-jitter" min="0" max="200" value="12">
+
+      <div class="field-row">
+        <div>
+          <label>Points min / polyline</label>
+          <input type="number" id="violet-minPoints" min="2" max="50" value="2">
+        </div>
+        <div>
+          <label>Points max / polyline</label>
+          <input type="number" id="violet-maxPoints" min="2" max="50" value="8">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Longueur min segment (px)</label>
+          <input type="number" id="violet-segMin" min="1" max="1000" value="20">
+        </div>
+        <div>
+          <label>Longueur max segment (px)</label>
+          <input type="number" id="violet-segMax" min="1" max="2000" value="300">
+        </div>
+      </div>
+
+      <label>Ratio de croisements (%)</label>
+      <input type="number" id="violet-cross" min="0" max="100" value="10">
+
+      <h3>Zone de départ (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="violet-startX" min="0" max="100" value="75">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="violet-startY" min="0" max="100" value="75">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="violet-startR" min="0" max="2000" value="200">
+
+      <h3>Zone d'arrivée (centre + rayon)</h3>
+      <div class="field-row">
+        <div>
+          <label>Centre X (%)</label>
+          <input type="number" id="violet-endX" min="0" max="100" value="60">
+        </div>
+        <div>
+          <label>Centre Y (%)</label>
+          <input type="number" id="violet-endY" min="0" max="100" value="85">
+        </div>
+      </div>
+      <label>Rayon (px)</label>
+      <input type="number" id="violet-endR" min="0" max="2000" value="200">
+    </div>
+
+  </div>
+</div>
+
+<!-- =============================== -->
+<!--         PREVIEW SVG             -->
+<!-- =============================== -->
+<div id="preview">
+  <h2>Aperçu SVG</h2>
+  <div id="svg-container"></div>
+</div>
+
+<script>
+const groupKeys = ["jaune","rouge","bleu","vert","violet"];
+let lastSVG = "";
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + tab).classList.add("active");
+  });
+});
+
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+function degToRad(d) { return d * Math.PI / 180; }
+
+/* ---------- Lecture des paramètres ---------- */
+function getGlobalConfig() {
+  return {
+    width: parseInt(document.getElementById("g-width").value) || 1920,
+    height: parseInt(document.getElementById("g-height").value) || 1000,
+    linecap: document.getElementById("g-linecap").value,
+    linejoin: document.getElementById("g-linejoin").value,
+    bgTransparent: document.getElementById("g-bg-transparent").checked,
+    bgColor: document.getElementById("g-bg-color").value
+  };
+}
+
+function getGroupConfig(key) {
+  const val = id => document.getElementById(`${key}-${id}`).value;
+  return {
+    color:      val("color"),
+    stroke:     parseFloat(val("stroke")) || 0.8,
+    count:      parseInt(val("count")) || 0,
+    angle:      parseFloat(val("angle")) || 0,
+    maxAngle:   parseFloat(val("maxAngle")) || 0,
+    jitter:     parseFloat(val("jitter")) || 0,
+    minPoints:  Math.max(2, parseInt(val("minPoints")) || 2),
+    maxPoints:  Math.max(2, parseInt(val("maxPoints")) || 2),
+    segMin:     Math.max(1, parseFloat(val("segMin")) || 1),
+    segMax:     Math.max(1, parseFloat(val("segMax")) || 1),
+    crossRatio: Math.max(0, Math.min(1, (parseFloat(val("cross")) || 0) / 100)),
+    startX:     parseFloat(val("startX")) || 50,
+    startY:     parseFloat(val("startY")) || 50,
+    startR:     Math.max(0, parseFloat(val("startR")) || 0),
+    endX:       parseFloat(val("endX")) || 50,
+    endY:       parseFloat(val("endY")) || 50,
+    endR:       Math.max(0, parseFloat(val("endR")) || 0)
+  };
+}
+
+/* ---------- Génération d'une polyline ---------- */
+function generatePolyline(groupKey, gcfg, groupCfg) {
+  const { width, height } = gcfg;
+  const cfg = groupCfg;
+
+  // start / end centres (en px)
+  const sx = (cfg.startX / 100) * width;
+  const sy = (cfg.startY / 100) * height;
+  const ex = (cfg.endX / 100) * width;
+  const ey = (cfg.endY / 100) * height;
+
+  const crosses = Math.random() < cfg.crossRatio;
+
+  // Si crossover : départ aléatoire global
+  let x, y;
+  if (crosses) {
+    x = rand(0, width);
+    y = rand(0, height);
+  } else {
+    // point de départ dans un disque autour du centre start
+    const r = cfg.startR * Math.sqrt(Math.random());
+    const theta = rand(0, Math.PI * 2);
+    x = sx + r * Math.cos(theta);
+    y = sy + r * Math.sin(theta);
+  }
+
+  let n = randInt(cfg.minPoints, cfg.maxPoints);
+  if (n < 2) n = 2;
+
+  const pts = [`${x.toFixed(1)},${y.toFixed(1)}`];
+
+  for (let i = 1; i < n; i++) {
+    const t = i / (n - 1);
+
+    // angle moyen : combinaison angle dominant + direction vers end
+    const angleToEnd = Math.atan2(ey - y, ex - x) * 180 / Math.PI;
+    const baseAngleDeg = (cfg.angle * 0.5) + (angleToEnd * 0.5);
+    const deviation = rand(-cfg.maxAngle, cfg.maxAngle);
+    const ang = degToRad(baseAngleDeg + deviation);
+
+    const segLen = rand(cfg.segMin, cfg.segMax);
+
+    x += Math.cos(ang) * segLen + rand(-cfg.jitter, cfg.jitter);
+    y += Math.sin(ang) * segLen + rand(-cfg.jitter, cfg.jitter);
+
+    // clamp dans le canvas
+    x = Math.max(0, Math.min(width, x));
+    y = Math.max(0, Math.min(height, y));
+
+    // Pour le tout dernier point, on peut le "tirer" vers la zone d'arrivée
+    if (i === n - 1 && !crosses) {
+      const r2 = cfg.endR * Math.sqrt(Math.random());
+      const th2 = rand(0, Math.PI * 2);
+      x = ex + r2 * Math.cos(th2);
+      y = ey + r2 * Math.sin(th2);
+      x = Math.max(0, Math.min(width, x));
+      y = Math.max(0, Math.min(height, y));
+    }
+
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+
+  return pts.join(" ");
+}
+
+/* ---------- Génération SVG complète ---------- */
+function generateSVG() {
+  const gcfg = getGlobalConfig();
+
+  let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${gcfg.width}" height="${gcfg.height}" viewBox="0 0 ${gcfg.width} ${gcfg.height}" fill="none">\n`;
+
+  if (!gcfg.bgTransparent) {
+    svg += `  <rect x="0" y="0" width="${gcfg.width}" height="${gcfg.height}" fill="${gcfg.bgColor}" />\n`;
+  }
+
+  for (const key of groupKeys) {
+    const cfg = getGroupConfig(key);
+    if (cfg.count <= 0) continue;
+
+    svg += `  <g id="groupe-${key}" data-group="${key}" stroke="${cfg.color}" stroke-width="${cfg.stroke}" stroke-linecap="${gcfg.linecap}" stroke-linejoin="${gcfg.linejoin}" fill="none">\n`;
+    for (let i = 0; i < cfg.count; i++) {
+      const pts = generatePolyline(key, gcfg, cfg);
+      svg += `    <polyline class="p-${key}" points="${pts}" />\n`;
+    }
+    svg += `  </g>\n`;
+  }
+
+  svg += `</svg>`;
+  return svg;
+}
+
+/* ---------- Preview ---------- */
+function updatePreview() {
+  const svg = generateSVG();
+  lastSVG = svg;
+  document.getElementById("svg-container").innerHTML = svg;
+}
+
+/* ---------- Download helpers ---------- */
+function downloadSVG() {
+  if (!lastSVG) updatePreview();
+  const blob = new Blob([lastSVG], { type: "image/svg+xml" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "network.svg";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function downloadPNG() {
+  if (!lastSVG) updatePreview();
+  const gcfg = getGlobalConfig();
+  const svg64 = btoa(unescape(encodeURIComponent(lastSVG)));
+  const imgSrc = "data:image/svg+xml;base64," + svg64;
+
+  const img = new Image();
+  img.onload = function () {
+    const canvas = document.createElement("canvas");
+    canvas.width = gcfg.width;
+    canvas.height = gcfg.height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    canvas.toBlob(function (blob) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "network.png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  };
+  img.src = imgSrc;
+}
+
+/* ---------- Liens UI ---------- */
+document.getElementById("btn-generate").addEventListener("click", updatePreview);
+document.getElementById("btn-download-svg").addEventListener("click", downloadSVG);
+document.getElementById("btn-download-png").addEventListener("click", downloadPNG);
+
+/* Génération initiale */
+updatePreview();
+</script>
+
+</body>
+</html>
