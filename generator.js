@@ -7,7 +7,7 @@
 function generatePolyline(groupKey, gcfg, cfg) {
   const { width, height } = gcfg;
   const pts = refPaths[groupKey];
-  
+
   if (!pts || pts.length < 2) {
     // Fallback si pas de tracé de référence
     return [
@@ -17,7 +17,7 @@ function generatePolyline(groupKey, gcfg, cfg) {
   }
 
   const cross = Math.random() < cfg.crossRatio;
-  
+
   // Si croisement, comportement aléatoire
   if (cross) {
     const n = pts.length;
@@ -34,20 +34,20 @@ function generatePolyline(groupKey, gcfg, cfg) {
   // Position de départ et d'arrivée sur le tracé (normalisées 0-1)
   const startT = rand(cfg.startZoneMin, cfg.startZoneMax);
   const endT = rand(cfg.endZoneMin, cfg.endZoneMax);
-  
+
   const n = pts.length;
   const result = [];
 
   for (let i = 0; i < n; i++) {
     // Progression le long du tracé (0 à 1)
     const progress = n > 1 ? i / (n - 1) : 0;
-    
+
     // Position sur le tracé : interpolation entre startT et endT
     const tNorm = startT + (endT - startT) * progress;
-    
+
     // Échantillonner le point sur le tracé de référence
     const refPoint = sampleRefPathAt(groupKey, tNorm);
-    
+
     if (!refPoint) {
       result.push({ x: rand(0, width), y: rand(0, height) });
       continue;
@@ -57,7 +57,7 @@ function generatePolyline(groupKey, gcfg, cfg) {
     let x = (refPoint.x / 100) * width;
     let y = (refPoint.y / 100) * height;
 
-    // Calculer le rayon de dispersion (interpolation entre startR et endR)
+    // Calculer le rayon de dispersion
     let radius;
     if (i === 0) {
       radius = cfg.startR;
@@ -69,9 +69,25 @@ function generatePolyline(groupKey, gcfg, cfg) {
       radius = baseRadius + cfg.bodySpread * Math.max(cfg.startR, cfg.endR);
     }
 
-    // Appliquer la dispersion circulaire
+    // Appliquer la dispersion
     const r = radius * Math.sqrt(Math.random());
-    const theta = rand(0, Math.PI * 2);
+    let theta;
+
+    if (i === 0) {
+      // Point de départ : demi-disque OPPOSÉ à la direction du tracé
+      // (en amont, pour que la courbe parte naturellement vers l'avant)
+      const dirAngle = degToRad(refPoint.angleDeg);
+      theta = dirAngle + Math.PI / 2 + rand(0, Math.PI);
+    } else if (i === n - 1) {
+      // Point d'arrivée : demi-disque DANS la direction du tracé
+      // (en aval, pour que la courbe arrive naturellement depuis l'arrière)
+      const dirAngle = degToRad(refPoint.angleDeg);
+      theta = dirAngle - Math.PI / 2 + rand(0, Math.PI);
+    } else {
+      // Points intermédiaires : disque complet
+      theta = rand(0, Math.PI * 2);
+    }
+
     x += r * Math.cos(theta);
     y += r * Math.sin(theta);
 

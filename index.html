@@ -8,7 +8,7 @@
 <body>
 
 <div id="controls">
-  <!-- Colonne d’onglets -->
+  <!-- Colonne d'onglets -->
   <div id="tab-buttons">
     <button class="tab-btn global active" data-tab="global">Global</button>
     <button class="tab-btn jaune"  data-tab="jaune">Jaune</button>
@@ -21,7 +21,7 @@
   <!-- Colonne panneaux -->
   <div id="tab-panels">
 
-    <!-- Actions déplacées au-dessus de panel-global -->
+    <!-- Actions -->
     <div id="actions">
       <button class="action" id="btn-generate">Générer / Mettre à jour</button>
       <button class="action secondary" id="btn-download-svg">Télécharger SVG</button>
@@ -61,7 +61,7 @@
       <input type="color" id="g-bg-color" value="#000000">
     </div>
 
-    <!-- Panels groupes (remplis dynamiquement par app.js) -->
+    <!-- Panels groupes (remplis dynamiquement) -->
     <div class="tab-panel" id="panel-jaune"></div>
     <div class="tab-panel" id="panel-rouge"></div>
     <div class="tab-panel" id="panel-bleu"></div>
@@ -76,7 +76,12 @@
   <div id="svg-container"></div>
 </div>
 
+<!-- Scripts dans l'ordre des dépendances -->
 <script src="config.js"></script>
+<script src="utils.js"></script>
+<script src="ref-editor.js"></script>
+<script src="ui.js"></script>
+<script src="generator.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
